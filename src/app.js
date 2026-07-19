@@ -13,48 +13,50 @@ const app = express();
    CORS Configuration
 ========================= */
 
+const removeTrailingSlash = (url) => {
+    return url?.trim().replace(/\/$/, "");
+};
+
 const allowedOrigins = [
     "http://localhost:5173",
-    process.env.FRONTEND_URL
+    removeTrailingSlash(process.env.FRONTEND_URL),
 ].filter(Boolean);
 
-app.use(
-    cors({
-        origin: (origin, callback) => {
-            /*
-                Allow requests without an origin, such as:
-                - Postman
-                - Thunder Client
-                - Server-to-server requests
-            */
+const corsOptions = {
+    origin: (origin, callback) => {
+        // Allow Postman and server-to-server requests
+        if (!origin) {
+            return callback(null, true);
+        }
 
-            if (!origin) {
-                return callback(null, true);
-            }
+        const normalizedOrigin = removeTrailingSlash(origin);
 
-            if (allowedOrigins.includes(origin)) {
-                return callback(null, true);
-            }
+        if (allowedOrigins.includes(normalizedOrigin)) {
+            return callback(null, true);
+        }
 
-            return callback(
-                new Error("Not allowed by CORS")
-            );
-        },
+        console.log("Blocked by CORS:", origin);
+        console.log("Allowed origins:", allowedOrigins);
 
-        methods: [
-            "GET",
-            "POST",
-            "PUT",
-            "PATCH",
-            "DELETE"
-        ],
+        return callback(new Error("Not allowed by CORS"));
+    },
 
-        allowedHeaders: [
-            "Content-Type",
-            "Authorization"
-        ]
-    })
-);
+    methods: [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+    ],
+
+    allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+    ],
+};
+
+app.use(cors(corsOptions));
 
 /* =========================
    Middleware
@@ -69,7 +71,7 @@ app.use(express.json());
 app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
-        message: "TaskFlow API is running"
+        message: "TaskFlow API is running",
     });
 });
 
